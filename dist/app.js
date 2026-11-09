@@ -1,3 +1,5 @@
+// Modified 2026-11-02: selectable site marker and boundary outline.
+// Modified 2026-11-01: metro layer controls, station edits and site-label toggle.
 import {pngFromSvg} from './png-export.js';
 import {captureSatellite} from './satellite-export.js';
 import {initialState,centerOf,area,distance,frameRect,cleanPath,validateProject,viewForBounds,sameBounds} from './core.js';
@@ -21,7 +23,7 @@ let rangeTimer,rangeLoading=false,rangeSerial=0,rangeError='',failedRange='',loa
 const style={color:'#c75b40',width:4,dash:'solid',opacity:.2};
 const coords=p=>[Number(p.getLng?.()??p.lng??p[0]),Number(p.getLat?.()??p.lat??p[1])];
 const pathOf=o=>cleanPath(o.getPath().map(coords));
-const geoSnapshot=()=>JSON.stringify({name:state.name,siteConfirmed:state.siteConfirmed,boundary:state.boundary,shapes:state.shapes,analysis:state.analysis});
+const geoSnapshot=()=>JSON.stringify({name:state.name,showSiteName:state.showSiteName,siteMarkerStyle:state.siteMarkerStyle,siteConfirmed:state.siteConfirmed,boundary:state.boundary,shapes:state.shapes,analysis:state.analysis});
 function notify(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,5500);}
 projectStorage.markClean(state);
 function storageIssue(kind){const text=kind==='conflict'?'另一窗口已更新项目，本窗口已停止自动保存。请先下载本页备份，再重新打开最新项目。':'自动保存失败，当前修改尚未保存。请下载项目备份，暂时不要关闭页面。';$('saveStatus').textContent='尚未保存';$('storageMessage').textContent=text;$('storageWarning').hidden=false;notify(text);}
@@ -49,7 +51,11 @@ function sync(){
  $('ratio').value=state.ratio;$('customWidth').value=state.width;$('customHeight').value=state.height;$('customSize').hidden=state.ratio!=='custom';
  $('exportDimensions').textContent=`${state.width} × ${state.height} px`;$('frameTag').textContent=`出图框 · ${state.ratio==='custom'?state.width+' × '+state.height:state.ratio}`;
  $('frameTitle').hidden=true;$('north').hidden=!state.showNorth;
- for(const id of ['baseLabels','showNorth','showLegend'])$(id).checked=state[id];
+ $('siteMarkerStyle').value=state.siteMarkerStyle||'circle';
+ const showBoundary=state.siteMarkerStyle==='boundary'||!state.siteConfirmed||editorTarget==='boundary';
+ sitePolygon?.setOptions({strokeOpacity:showBoundary?1:0,fillOpacity:0});
+ siteMarker?.setMap(showBoundary?null:map);
+ for(const id of ['baseLabels','showNorth','showLegend','showSiteName'])$(id).checked=state[id];
  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===state.mode));
  $('mapWorkspace').classList.toggle('dark-view',['dark','satellite'].includes(state.mode));$('modeNotice').hidden=state.mode!=='satellite';$('mapWorkspace').classList.toggle('satellite-mode',state.mode==='satellite');
  $('viewStatus').textContent=state.mode==='satellite'?'卫星图 · 可试导出':'当前框内即为导出内容';
@@ -174,6 +180,8 @@ $('deleteShape').onclick=()=>{finishEditor();if(!selected)return;checkpoint();st
 for(const id of ['shapeColor','lineDash','lineWidth','fillOpacity'])$(id).onchange=updateStyle;
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$('baseLabels').onchange=e=>{state.baseLabels=e.target.checked;setMode(state.mode);};
 for(const id of ['showNorth','showLegend'])$(id).onchange=e=>{state[id]=e.target.checked;sync();save();};
+$('siteMarkerStyle').onchange=e=>{const value=e.target.value;stopTool();checkpoint();state.siteMarkerStyle=value==='boundary'?'boundary':'circle';sync();save();};
+$('showSiteName').onchange=e=>{const checked=e.target.checked;checkpoint();state.showSiteName=checked;if(!state.showSiteName&&selectedFeature==='site')selectedFeature=null;sync();save();};
 function changeRatio(){const ratio=$('ratio').value,customWidth=Number($('customWidth').value),customHeight=Number($('customHeight').value);stopTool();let w=4800,h;if(ratio==='custom'){w=customWidth;h=customHeight;}else{const [a,b]=ratio.split(':').map(Number);h=Math.round(w*b/a);}if(![w,h].every(n=>Number.isInteger(n)&&n>=600&&n<=8000)||w*h>40000000){notify('尺寸需为 600–8000 像素，总像素不超过 4000 万。');sync();return;}state.ratio=ratio;state.width=w;state.height=h;viewDirty=!!state.output;sync();save();}
 $('ratio').onchange=changeRatio;$('customWidth').onchange=changeRatio;$('customHeight').onchange=changeRatio;
 $('captureView').onclick=()=>{stopTool();state.output=frameBounds();viewDirty=false;sync();save();notify('出图范围已保存，场地边界保持不变。');};$('restoreView').onclick=fitToOutput;
@@ -250,6 +258,10 @@ function drawAnalysis(){
 let analysisPanelKey='';
 function syncAnalysis(){
  const a=state.analysis,fresh=analysisFresh();
+ const metro=a?.metro;
+ $('metroStatus').textContent=!a?'':!metro||metro.status==='not-loaded'?'重新生成分析以加载地铁':metro.status==='unavailable'?'地铁查询未成功，请查看识别依据':metro.status==='empty'?'当前范围未查到运营地铁':`${new Set(metro.lines.map(l=>l.routeKey)).size} 条地铁线路 · ${metro.stations.length} 座站点${metro.status==='partial'?' · 数据不完整':''}`;
+ $('metroStatus').hidden=!a;
+
  $('generateAnalysis').disabled=!online||analysisBusy||!state.siteConfirmed||state.boundary.length<3;$('generateCurrent').disabled=analysisBusy;
  $('cancelAnalysis').hidden=!analysisBusy;
  $('generateAnalysis').textContent=analysisBusy?'正在识别并排图…':'生成当前场地区位图';
@@ -259,11 +271,11 @@ function syncAnalysis(){
  $('clearAnalysis').hidden=!a;$('analysisDetails').hidden=!a;
  $('frameTitle').hidden=true;$('north').hidden=!state.showNorth||fresh;
  if(a?.site.sample&&!state.boundary.length){$('siteDetails').textContent='旧示例已保留。请圈定并确认你自己的设计场地后重新生成。';}
- const key=JSON.stringify(a?{at:a.generatedAt,features:a.features.map(f=>[f.id,f.name,f.visible,f.radius]),options:a.options,rings:a.ringDistances}:null);
+ const key=JSON.stringify(a?{at:a.generatedAt,features:a.features.map(f=>[f.id,f.name,f.visible,f.radius]),options:a.options,metro:a.metro, rings:a.ringDistances}:null);
  if(key===analysisPanelKey)return;analysisPanelKey=key;
  $('ringDistances').value=(a?.ringDistances||[3,5,10,20]).join(', ');$('analysisOptions').replaceChildren();$('analysisFeatures').replaceChildren();$('analysisSources').replaceChildren();if(!a)return;
- const checks=[['districts','场地所在城区边界'],['regions','商务与产业片区'],['commerce','商业中心'],['public','重要公共设施'],['transit','交通枢纽'],['landscape','公园与景观'],['rings','距离圈'],['links','枢纽联系 · 直线']];
- for(const [key,title]of checks){const row=document.createElement('label');row.className='check-row';const input=document.createElement('input');input.type='checkbox';input.checked=a.options[key];input.onchange=()=>{checkpoint();state.analysis.options[key]=input.checked;syncAnalysis();scheduleAnalysis();save();};row.append(input,document.createTextNode(title));$('analysisOptions').append(row);}
+ const checks=[['districts','场地所在城区边界'],['regions','商务与产业片区'],['commerce','商业中心'],['public','重要公共设施'],['transit','交通枢纽'],['metroLines','地铁线路'],['metroStations','地铁站点'],['metroLabels','地铁站名'],['landscape','公园与景观'],['rings','距离圈'],['links','枢纽联系 · 直线']];
+ for(const [key,title]of checks){const row=document.createElement('label');row.className='check-row';const input=document.createElement('input');input.type='checkbox';input.checked=a.options[key]!==false;input.onchange=()=>{checkpoint();state.analysis.options[key]=input.checked;syncAnalysis();scheduleAnalysis();save();};row.append(input,document.createTextNode(title));$('analysisOptions').append(row);}
  for(const f of a.features){const row=document.createElement('div');row.className='analysis-feature';const input=document.createElement('input');input.type='checkbox';input.checked=f.visible;input.onchange=()=>{checkpoint();const current=featureById(f.id);if(current)current.visible=input.checked;syncAnalysis();scheduleAnalysis();save();};const text=document.createElement('button');text.type='button';text.onclick=()=>selectFeature(f.id);const name=document.createElement('strong'),sub=document.createElement('small');name.textContent=f.name;sub.textContent=(f.schematic?'范围示意 · ':({primary:'优先',secondary:'次级',context:'补充'}[f.importance]||'节点')+' · ')+`直线 ${f.distanceKm.toFixed(1)} km`;text.append(name,sub);row.append(input,text);$('analysisFeatures').append(row);}
  const description=document.createElement('p');description.textContent=a.method+'。圈选范围只控制取景，不修改片区位置。';$('analysisSources').append(description);
  for(const f of a.features){const p=document.createElement('p');p.textContent=`${f.name} · ${f.note||''} ← ${f.sourceName}（${f.sourceType}）${f.confidence==='anchor'?'；仅作名称定位锚点，不代表法定范围':''}`;$('analysisSources').append(p);}
@@ -309,7 +321,7 @@ document.querySelectorAll('[data-panel]').forEach(button=>{button.setAttribute('
 document.querySelectorAll('[data-close]').forEach(button=>button.onclick=closePanels);
 $('closeProperties').onclick=()=>{stopTool();sync();};
 
-function featureById(id){return id==='site'?state.analysis?.site:state.analysis?.features.find(f=>f.id===id);}
+function featureById(id){return id==='site'?state.analysis?.site:state.analysis?.features.find(f=>f.id===id)||state.analysis?.metro?.stations.find(f=>f.id===id);}
 function selectFeature(id){stopTool();const f=featureById(id);if(!f)return;selectedFeature=id;sync();$('featureName').value=f.name;$('featureRadius').value=f.radius??0;$('radiusField').hidden=f.kind!=='region';$('hideFeature').hidden=id==='site';$('featureNote').textContent=f.kind==='region'?'默认只标地点。半径为 0 不画圈；可手动增加示意圈，不代表真实边界。':'拖动文字调整位置，地理定位点保持原位。';}
 function mutateFeature(change){const f=featureById(selectedFeature);if(!f)return;checkpoint();change(f);sync();save();}
 $('featureName').onchange=()=>{const name=$('featureName').value.trim();if(!name){$('featureName').value=featureById(selectedFeature)?.name||'';return;}mutateFeature(f=>{f.name=name;if(selectedFeature==='site')state.name=name;});};

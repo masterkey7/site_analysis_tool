@@ -1,3 +1,5 @@
+// Modified 2026-11-02: selectable site marker and boundary outline.
+// Modified 2026-11-01: use identical label visibility in all scene outputs.
 import {renderAnalysis,boundsProjection,escapeXml} from './analysis-svg.js';
 import {coversBounds,cleanBasemapStyle} from './basemap.js';
 import {centerOf} from './core.js';
@@ -26,7 +28,7 @@ function analysisForScene(state,bounds){
  return {bounds,boundary:state.boundary,site:{name:state.name,point:state.boundary.length?centerOf(state.boundary):centerOf([bounds.sw,bounds.ne]),sample:false},features:[],districts:[],generatedAt:'',options:{districts:false,regions:false,transit:false,landscape:false,rings:false,links:false}};
 }
 export function renderSatelliteOverlay(state,bounds,{interactive=false}={}){
- return renderAnalysis(analysisForScene(state,bounds),{width:1000,height:1000*state.height/state.width,mode:state.mode,standalone:false,boundary:state.boundary,shapes:state.shapes,showTitle:false,showNorth:state.showNorth,showLegend:!!state.analysis&&state.showLegend,showSite:!!state.analysis||state.boundary.length>0,basemapAttribution:true,satelliteWater:state.basemapStyle.water,interactive});
+ return renderAnalysis(analysisForScene(state,bounds),{width:1000,height:1000*state.height/state.width,mode:state.mode,standalone:false,boundary:state.boundary,shapes:state.shapes,showTitle:false,showSiteName:state.showSiteName!==false,siteMarkerStyle:state.siteConfirmed===false&&state.boundary.length?'boundary':state.siteMarkerStyle,showNorth:state.showNorth,showLegend:!!state.analysis&&state.showLegend,showSite:!!state.analysis||state.boundary.length>0,basemapAttribution:true,satelliteWater:state.basemapStyle.water,interactive});
 }
 
 // The viewport and download share this exact composition. Only image URLs and
@@ -37,5 +39,5 @@ export function renderScene(state,bounds,metadata,{images={},pixelWidth=1000,pix
  if((!satellite||state.basemapStyle.water)&&!coversBounds(metadata,bounds))throw new Error('出图框超出已加载底图，请等待当前范围加载完成');
  const width=1000,height=1000*state.height/state.width,a=analysisForScene(state,bounds);
  const base=satellite?`<image data-layer="satellite-imagery" href="${escapeXml(images.satellite)}" width="${width}" height="${height}" preserveAspectRatio="none"/>`+renderBackdrop(state,bounds,metadata,width,height,images):backgroundLayers(state,bounds,metadata,width,height,images);
- return renderAnalysis(a,{width,height,pixelWidth,pixelHeight,mode:state.mode,standalone:true,boundary:state.boundary,shapes:state.shapes,showTitle:false,showNorth:state.showNorth,showLegend:!!state.analysis&&state.showLegend,showSite:!!state.analysis||state.boundary.length>0,basemapAttribution:true,satelliteWater:state.basemapStyle.water,underlay:base,interactive});
+ return renderAnalysis(a,{width,height,pixelWidth,pixelHeight,mode:state.mode,standalone:true,boundary:state.boundary,shapes:state.shapes,showTitle:false,showSiteName:state.showSiteName!==false,siteMarkerStyle:state.siteConfirmed===false&&state.boundary.length?'boundary':state.siteMarkerStyle,showNorth:state.showNorth,showLegend:!!state.analysis&&state.showLegend,showSite:!!state.analysis||state.boundary.length>0,basemapAttribution:true,satelliteWater:state.basemapStyle.water,underlay:base,interactive});
 }

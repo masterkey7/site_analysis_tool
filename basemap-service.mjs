@@ -1,3 +1,4 @@
+// Modified 2026-11-06: remove baked water-name labels from basemaps.
 import {loadSharp} from './sharp-runtime.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -37,7 +38,7 @@ function decode(buffer,{x,y,z},layers,labels){const tile=new VectorTile(new PbfR
 }
 export function createBasemapService({root,fetcher=fetch,rasterize}){
  const cache=new Map(),pending=new Map();let running=0;
- async function prepare(bounds){const plan=planTiles(bounds),id=createHash('sha256').update(JSON.stringify(plan)).digest('hex').slice(0,20);if(cache.has(id))return cache.get(id).meta;if(pending.has(id))return pending.get(id);
+ async function prepare(bounds){const plan=planTiles(bounds),id=createHash('sha256').update('water-no-labels-v1:'+JSON.stringify(plan)).digest('hex').slice(0,20);if(cache.has(id))return cache.get(id).meta;if(pending.has(id))return pending.get(id);
   if(running>=2)throw new Error('正在加载另一处底图，请稍候重试');running++;
   const promise=(async()=>{const config=JSON.parse(await fs.readFile(path.join(root,'data/openfreemap-tiles.json'),'utf8')),template=config.tiles[0];if(!template.startsWith('https://tiles.openfreemap.org/planet/'))throw new Error('底图来源配置无效');
    const version=template.split('/').at(-4),layers={water:[],roads:[],buildings:[],urban:[],green:[]},labels=[];let cursor=0,bytes=0;

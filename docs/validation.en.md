@@ -1,6 +1,18 @@
-# v0.1.0 validation record
+# Validation record
 
 [简体中文](validation.md) | English
+
+## v0.1.1 — 2026-11-09
+
+Environment: Windows, Node v24.22.1.
+
+- Reinstalled locked dependencies with `npm ci` in the release repository.
+- `npm test`: 72 passed, 0 failed, including metro filtering and layers, site-name visibility, circle/boundary markers, save/import behavior, and off-frame SITE-label recovery.
+- `npm run check`: local dependencies, sharp PNG output, local HTTP service, static assets, unconfigured startup, site-confirmation gate, and private-file isolation passed.
+- Compared release-file contents with local map credentials; no matching secrets were found. Personal configuration/projects, installed dependencies, and runtime caches are excluded.
+- These are release regression checks. Live map queries and browser satellite downloads were not rerun for this release; this does not establish complete city coverage or acceptance in every network environment.
+
+## v0.1.0
 
 Date: 2026-10-27. Environment: Windows, Node v24.19.0.
 

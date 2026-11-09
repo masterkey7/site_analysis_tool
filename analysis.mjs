@@ -1,3 +1,5 @@
+// Modified 2026-11-01: query operating metro lines and stations.
+import {discoverMetro} from './metro.mjs';
 import {discover} from './discovery.mjs';
 import {abortableStep} from './dist/png-export.js';
 import {point,centerOf,area,distance,project,unproject} from './dist/core.js';
@@ -70,7 +72,8 @@ export async function analyze(input,query){
   districts.push({name:d.name,adcode:String(d.adcode),point:readPoint(d.center)||site.point,polygons,primary:true});
  }catch(e){if(e.name==='AbortError'||e.name==='TimeoutError')throw e;warnings.push(`场地所在行政区：${e.message}`);}
  const features=await discover(site,bounds,query,warnings,city);
+ const metro=await discoverMetro(bounds,city,query,warnings);
  const reach=Math.max(distance(site.point,bounds.sw),distance(site.point,bounds.ne))/1000;
  const ringDistances=([.05,.1,.25,.5,1,2,3,5,10,20,50,100].filter(k=>k<reach*.9)).slice(-4);
- return {version:1,city,coordinateSystem:'GCJ02',site,bounds,boundary,districts,features,ringDistances,autoRingDistances:[...ringDistances],warnings,generatedAt:new Date().toISOString(),options:{districts:true,regions:true,commerce:true,public:true,transit:true,landscape:true,rings:true,links:true},source:SOURCE,method:`${city} · 当前出图范围分类检索；按类型、检索排序、距离与空间分布筛选分级。地点为定位点，不推断功能区边界；候选不代表完整普查`};
+ return {version:1,city,coordinateSystem:'GCJ02',site,bounds,boundary,districts,features,metro,ringDistances,autoRingDistances:[...ringDistances],warnings,generatedAt:new Date().toISOString(),options:{districts:true,regions:true,commerce:true,public:true,transit:true,landscape:true,rings:true,links:true},source:SOURCE,method:`${city} · 当前出图范围分类检索；按类型、检索排序、距离与空间分布筛选分级。地点为定位点，不推断功能区边界；候选不代表完整普查`};
 }

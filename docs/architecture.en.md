@@ -8,6 +8,7 @@
 |---|---|
 | serve.mjs | Local HTTP server, static-file allowlist, map proxy, credential storage, analysis interface |
 | analysis.mjs / discovery.mjs | Input validation, city/extent queries, candidate filtering, ranking, deduplication |
+| metro.mjs / dist/metro-data.js / dist/metro-svg.js | Metro queries, validation, station merging, and line/station rendering |
 | basemap-service.mjs | OpenFreeMap tiles, dynamic extent cache, SVG/PNG rasterization |
 | sharp-runtime.mjs | The project's local sharp dependency |
 | dist/app.js | Search, site confirmation, editing state, UI, generation and export |

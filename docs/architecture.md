@@ -8,6 +8,7 @@
 |---|---|
 | serve.mjs | 本机 HTTP 服务、静态白名单、地图代理、凭证保存、分析接口 |
 | analysis.mjs / discovery.mjs | 输入验证、城市/范围查询、候选筛选、分级和去重 |
+| metro.mjs / dist/metro-data.js / dist/metro-svg.js | 地铁查询、数据校验、站点合并及线路/站点渲染 |
 | basemap-service.mjs | OpenFreeMap 瓦片、动态范围缓存、SVG/PNG 栅格化 |
 | sharp-runtime.mjs | 部署副本的本地 sharp 依赖 |
 | dist/app.js | 搜索、确认场地、编辑状态、UI、生成及导出流程 |

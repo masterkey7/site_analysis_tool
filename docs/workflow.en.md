@@ -31,3 +31,7 @@ State which checks were actually completed in each handoff:
 - The interface remains usable on short screens, at different zoom levels, with long place names, and after network failures.
 
 Do not replace real output with AI-generated map screenshots. If browser control is unavailable, the user can perform the steps and report the result. Clearly distinguish passed code tests from unverified visual behavior.
+
+## v0.1.1 site and metro controls
+
+Use 场地名称 (Site name) in Layers to toggle the name and SITE text; 场地标注 (Site marker) selects a circle or confirmed-boundary outline. Hiding the name does not delete the boundary. Toggle metro lines, stations, and station names independently; move, rename, or hide station labels. Regenerate analysis to add metro data to existing projects. Check query warnings: results are not a complete transit survey.

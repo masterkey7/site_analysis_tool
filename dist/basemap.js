@@ -1,3 +1,4 @@
+// Modified 2026-11-06: remove baked water-name labels from basemaps.
 export const defaultBasemapStyle=()=>({water:true,roads:true,buildings:true,green:true});
 export function cleanBasemapStyle(s){return Object.fromEntries(Object.keys(defaultBasemapStyle()).map(k=>[k,s?.[k]!==false]));}
 export function coversBounds(base,bounds){return !!base&&bounds.sw[0]>=base.bounds.sw[0]&&bounds.sw[1]>=base.bounds.sw[1]&&bounds.ne[0]<=base.bounds.ne[0]&&bounds.ne[1]<=base.bounds.ne[1];}
@@ -20,8 +21,7 @@ export function renderBasemap(base,{bounds,projectPoint,width,height,dark=false,
    out+=`<path d="${d}" fill="none" stroke="${i===6?(dark?'#84908e':'#a7aaa1'):dark?['#667376','#6f7c7d','#849090','#98a09d','#a7ada5','#b7bbac'][i]:['#faf9f4','#faf9f1','#f9f7ee','#c8cdc3','#bcc3b7','#b1bbad'][i]}" stroke-width="${weight}" stroke-linejoin="round" stroke-linecap="round" ${i===6?'stroke-dasharray="2 2"':''}/>`;
   }
  }
- // Labels are attached to actual geometry, with only the most important water names retained.
- if(style.water){const named=(base.labels||[]).map(f=>({...f,p:projectPoint(f.point)})).filter(f=>f.p[0]>30&&f.p[0]<width-40&&f.p[1]>80&&f.p[1]<height-75).sort((a,b)=>Math.hypot(a.p[0]-width*.68,a.p[1]-height*.35)-Math.hypot(b.p[0]-width*.68,b.p[1]-height*.35));const used=new Set();for(const f of named){if(used.has(f.name))continue;used.add(f.name);const p=f.p;out+=`<text x="${number(p[0])}" y="${number(p[1])}" text-anchor="middle" font-size="${f.name.includes('钱塘')?15:11}" fill="${dark?'#9bbdc7':'#547c88'}" letter-spacing="${f.name.includes('钱塘')?6:2}" paint-order="stroke" stroke="${dark?'#162f3a':'#bad1d5'}" stroke-width="3">${escaped(f.name)}</text>`;}}
+ // Water geometry only; analysis labels are rendered separately.
  return out+'</g>';
 }
 export function pointInRings(p,rings){let inside=false;for(const ring of rings)for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside;}return inside;}

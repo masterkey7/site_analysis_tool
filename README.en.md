@@ -1,4 +1,4 @@
-# Site Analysis Tool · v0.1.0
+# Site Analysis Tool · v0.1.1
 
 [简体中文](README.md) | English
 
@@ -10,7 +10,7 @@ A local map workspace for early-stage architectural design, primarily for projec
 
 ![Hangzhou Olympic Sports Centre context diagram with a moss-green basemap, nearby places, distance rings, and a legend](docs/images/hangzhou-moss.png)
 
-*Hangzhou Olympic Sports Centre sample · Moss green. Rendered by the current export code from bundled test data, with map attribution retained. Illustrative extents are not surveyed project boundaries.*
+*Hangzhou Olympic Sports Centre sample · Moss green. Example rendered for v0.1.0 from bundled test data, with map attribution retained. Illustrative extents are not surveyed project boundaries.*
 
 <details>
 <summary>See the same site in Light and Dark styles</summary>
@@ -29,6 +29,8 @@ The same data and extent, with a different map style. Satellite mode loads image
 |---|---|
 | Search and confirm the site | Search for an address or nearby school, then pan to the actual parcel and draw its boundary. Set the project name yourself. |
 | Analyze nearby places | Query transport hubs, commercial centers, parks, and public facilities by city and map extent; filter, rank, and arrange their labels. |
+| Metro analysis | Query operating lines and stations; toggle lines, stations, and station names independently, and refine station labels. |
+| Site marker options | Choose a circle or the confirmed boundary outline, and toggle the site name independently. |
 | Choose from four styles | Light linework, Moss green, Dark linework, and grayscale satellite imagery with analysis overlays. |
 | Refine directly on the page | Move or rename labels, hide places, and draw solid or dashed lines, arrows, areas, and text, with undo and redo. |
 | Export one high-resolution diagram | Export the current output frame as PNG or SVG. Default PNG size is 4800 × 3600; editing controls are excluded and map attribution stays visible. |
@@ -40,7 +42,7 @@ You need **Node.js 22 or 24 with npm, a modern browser, internet access, and you
 
 ### 1. Get the project
 
-On the repository page, select **Code → Download ZIP** and extract it, or clone the repository with Git. You do not need to fork it just to run the tool. The repository is currently private; downloading requires an account with access.
+On the repository page, select **Code → Download ZIP** and extract it, or clone the repository with Git. You do not need to fork it just to run the tool. This repository is public and can be downloaded directly. Historical versions are available under Releases.
 
 ### 2. Start the app using either option
 
@@ -77,6 +79,8 @@ The workspace can open without configuration, but live search, nearby-place quer
 3. **Choose a style and refine the layout:** rename or move labels, hide places, and add lines or text as needed.
 4. **Export and save:** export the current frame as PNG or SVG, and download a JSON project backup.
 
+Existing projects remain importable. To add metro data, confirm the site and output extent, then regenerate analysis. City coverage, API permissions, and query limits may leave results incomplete.
+
 For detailed instructions and acceptance checks, see [Workflow and acceptance](docs/workflow.en.md).
 
 ## Code structure and development
@@ -85,6 +89,7 @@ For detailed instructions and acceptance checks, see [Workflow and acceptance](d
 serve.mjs              Local server, configuration, and map proxy
 analysis.mjs           Query orchestration and analysis interface
 discovery.mjs          Place filtering, ranking, and deduplication
+metro.mjs              Operating metro line and station discovery
 basemap-service.mjs    Dynamic map extents and layers
 dist/                  Maintained frontend source and basemap assets
 tests/                 Automated regression tests
@@ -104,7 +109,7 @@ SKILL.md               Agent entry point, with an English companion
 - Automatic annotations come from place queries and filtering rules, not image-based inference of actual land-use boundaries. Users must confirm the design boundary.
 - Satellite export depends on map layers, the network, and browser access. Cross-origin failures and timeouts are reported; success is not guaranteed in every environment.
 - SVG embeds the basemap as raster imagery; analysis overlays and manual annotations are vectors. The whole map is not vector data.
-- v0.1.0 passed 62 automated tests on Windows / Node 24. This does not replace full acceptance with live map services and a real browser. These gallery renders are not evidence of new live-provider acceptance tests.
+- See the [validation record](docs/validation.en.md) for release checks and their scope. Automated tests and gallery renders do not establish complete acceptance across cities, map services, and browsers.
 - This is a local tool without accounts, cloud saves, multi-user operation, billing, or visit analytics. Uploading the repository does not publish a hosted web app.
 
 ## Rights and map sources

@@ -3,7 +3,7 @@ name: site-analysis-tool
 description: Run, maintain, and reuse this local architectural site-analysis app through user-confirmed boundaries, map queries, manual refinements, and high-resolution single-diagram exports.
 ---
 
-# Site Analysis Tool v0.1
+# Site Analysis Tool v0.1.1
 
 [简体中文](SKILL.md) | English
 
