@@ -1,5 +1,9 @@
 # Site Analysis Tool · v0.2.0
 
+![Building uses around Hangzhou Railway Station, with the station in teal and Qingtai Street crossing the tracks and river](docs/images/hangzhou-station-building-use.png)
+
+*Hangzhou Railway Station · Exported from v0.2.0. Teal marks transport buildings. Gray marks buildings whose use is unconfirmed.*
+
 [简体中文](README.md) | English
 
 Created by [masterkey7](https://github.com/masterkey7) · [Xiaohongshu](https://xhslink.cn/o/e1lBruaQG5) · [Original repository](https://github.com/masterkey7/site_analysis_tool) · [Attribution and rights](COPYRIGHT.md)

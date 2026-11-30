@@ -1,5 +1,9 @@
 # 场地分析工具 · v0.2.0
 
+![杭州站周边建筑功能图，站房以青蓝色标为交通用途，清泰街跨过铁路与河道](docs/images/hangzhou-station-building-use.png)
+
+*杭州站周边建筑功能图 · v0.2.0 实际导出。青蓝色为交通建筑，灰色为用途待确认的建筑。*
+
 简体中文 | [English](README.en.md)
 
 作者：[masterkey7](https://github.com/masterkey7) · [小红书主页](https://xhslink.cn/o/e1lBruaQG5) · [项目来源](https://github.com/masterkey7/site_analysis_tool) · [署名与权利说明](COPYRIGHT.md)
