@@ -40,21 +40,22 @@ function boundedRender(promise,signal){return new Promise((resolve,reject)=>{
 // Use AMap's documented preserveDrawingBuffer + html2canvas approach. The SDK
 // renders the chosen extent into a NEW target-size map; no private tile URLs,
 // screenshot upscaling, existing project mutation, or attribution removal.
-export async function captureSatellite({AM,bounds,width,height,baseLabels=false,signal=new AbortController().signal,onProgress=()=>{}}){
+export async function captureSatellite({AM,bounds,width,height,originalColor=false,signal=new AbortController().signal,onProgress=()=>{}}){
  const render=await loadRenderer();signal.throwIfAborted();const view=satelliteView(bounds,width,height);
  const host=document.createElement('div');Object.assign(host.style,{position:'fixed',left:'-100000px',top:'0',width:width+'px',height:height+'px',pointerEvents:'none'});host.setAttribute('aria-hidden','true');document.body.append(host);
  let map,raw,filtered;
  try{
   onProgress(`正在加载 ${width} × ${height} 卫星底图…`);
-  map=new AM.Map(host,{...view,zooms:[3,20],viewMode:'2D',pitch:0,rotation:0,rotateEnable:false,pitchEnable:false,resizeEnable:false,animateEnable:false,jogEnable:false,dragEnable:false,zoomEnable:false,WebGLParams:{preserveDrawingBuffer:true},layers:[new AM.TileLayer.Satellite(),...(baseLabels?[new AM.TileLayer.RoadNet()]:[])]});
+  map=new AM.Map(host,{...view,zooms:[3,20],viewMode:'2D',pitch:0,rotation:0,rotateEnable:false,pitchEnable:false,resizeEnable:false,animateEnable:false,jogEnable:false,dragEnable:false,zoomEnable:false,WebGLParams:{preserveDrawingBuffer:true},layers:[new AM.TileLayer.Satellite()]});
   await waitComplete(map,signal);signal.throwIfAborted();
   // AMap complete marks tile readiness; allow the final WebGL paint to finish.
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));signal.throwIfAborted();
   const b=map.getBounds(),sw=b.getSouthWest(),ne=b.getNorthEast();
   if(!sameBounds({sw:[sw.getLng(),sw.getLat()],ne:[ne.getLng(),ne.getLat()]},bounds))throw new Error('卫星取景未能精确匹配出图框，请降低输出尺寸或扩大范围');
-  onProgress('正在合成灰度卫星影像与分析标注…');
+  onProgress(originalColor?'正在读取选区原色影像…':'正在合成灰度卫星影像与分析标注…');
   raw=await boundedRender(render(host,{allowTaint:false,useCORS:true,scale:1,width,height,backgroundColor:null,logging:false,imageTimeout:20000,windowWidth:width,windowHeight:height,removeContainer:true}),signal);signal.throwIfAborted();
   if(raw.width!==width||raw.height!==height)throw new Error('卫星影像输出尺寸不正确');checkCanvas(raw);
+  if(originalColor)return raw.toDataURL('image/png');
   filtered=document.createElement('canvas');filtered.width=width;filtered.height=height;const ctx=filtered.getContext('2d');if(!ctx)throw new Error('无法创建卫星出图画布');
   ctx.filter='grayscale(1) contrast(.72) brightness(1.35)';ctx.drawImage(raw,0,0);ctx.filter='none';
   return filtered.toDataURL('image/png');

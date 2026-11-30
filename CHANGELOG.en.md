@@ -2,6 +2,12 @@
 
 [简体中文](CHANGELOG.md) | English
 
+## v0.2.0 — 2026-11-30
+
+- Added building-use maps with transport buildings, satellite roof tracing, duplicate detection, and controls to move, delete and undo footprint edits.
+- Added surface railways, bridge decks and roads under construction. Existing projects can refresh their transport layers.
+- Export grouped SVG or high-resolution PNG and save building corrections in project files.
+
 ## v0.1.1 — 2026-11-09
 
 - Added operating metro line and station queries, independent line/station/name layers, and editable station labels. Incomplete results are reported; coverage is not a complete transit survey.

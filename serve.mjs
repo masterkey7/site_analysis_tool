@@ -7,14 +7,18 @@ import {fileURLToPath} from 'node:url';
 import {randomBytes} from 'node:crypto';
 import {analyze,createQuery,validateInput} from './analysis.mjs';
 
+import {loadArea,queryBox} from './building-data.mjs';
+import {traceRoofs} from './roof-service.mjs';
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.json':'application/json; charset=utf-8','.png':'image/png'};
-const publicFiles = new Set(['metro-data.js','metro-svg.js','about.html','png-export.js','project-storage.js','satellite-export.js','html2canvas.min.js','basemap-gray-water.png','basemap-gray-roads.png','basemap-gray-buildings.png','basemap-gray-green.png','basemap-full-light.png','basemap-full-moss.png','basemap-full-dark.png','workbench.css','scene.js','hangzhou-sample.json','basemap-dark-water.png','basemap-dark-roads.png','basemap-dark-buildings.png','basemap-dark-green.png','index.html','app.js','core.js','analysis-data.js','analysis-svg.js','basemap.js','hangzhou-basemap.json','basemap-meta.json','basemap-water.png','basemap-roads.png','basemap-buildings.png','basemap-green.png','base.css','style.css','settings.html','settings.js']);
+const publicFiles = new Set(['building.html','building-model.js','building-render.js','building-ui.js','roof-tracing.js','building.css','building-hangzhou.json','building-luodian.json','metro-data.js','metro-svg.js','about.html','png-export.js','project-storage.js','satellite-export.js','html2canvas.min.js','basemap-gray-water.png','basemap-gray-roads.png','basemap-gray-buildings.png','basemap-gray-green.png','basemap-full-light.png','basemap-full-moss.png','basemap-full-dark.png','workbench.css','scene.js','hangzhou-sample.json','basemap-dark-water.png','basemap-dark-roads.png','basemap-dark-buildings.png','basemap-dark-green.png','index.html','app.js','core.js','analysis-data.js','analysis-svg.js','basemap.js','hangzhou-basemap.json','basemap-meta.json','basemap-water.png','basemap-roads.png','basemap-buildings.png','basemap-green.png','base.css','style.css','settings.html','settings.js']);
 const proxyPaths = new Set(['/v4/map/styles','/v3/assistant/inputtips','/v3/place/text','/v3/place/detail','/v3/place/around','/v3/place/polygon','/v3/config/district','/v3/geocode/regeo','/v3/geocode/geo']);
 export function createApp({configDir = path.join(here,'.local'),fetcher = fetch} = {}) {
   const basemaps=createBasemapService({root:here,fetcher});
   const token = randomBytes(24).toString('hex');
   const configPath = path.join(configDir,'amap.json');
+  let tracing=false;
   let serial = Promise.resolve();
   let proxyResult = 'untested';
   let analysisBusy=false,queryClient=null,credentialIdentity='';
@@ -32,6 +36,24 @@ export function createApp({configDir = path.join(here,'.local'),fetcher = fetch}
     let url;
     try {url=new URL(req.url,origin);} catch {return json(res,400,{error:'请求无效'});}
     try {
+      if(url.pathname==='/api/trace-roofs' && req.method==='POST'){
+        if(req.headers.origin!==origin||req.headers['x-atlas-token']!==token)return json(res,403,{error:'请刷新页面后重试'});
+        if(req.headers['content-type']!=='image/png')return json(res,415,{error:'需要卫星 PNG 影像'});
+        if(tracing)return json(res,429,{error:'本机正在描图，请稍后重试'});
+        tracing=true;
+        const task=new AbortController(),cancel=()=>task.abort();
+        res.once('close',cancel);
+        try{
+          const parts=[];let size=0;
+          for await(const chunk of req){size+=chunk.length;if(size>5*1024*1024)return json(res,413,{error:'影像过大'});parts.push(chunk);}
+          const image=Buffer.concat(parts);
+          if(image.length<33||image.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||image.toString('ascii',12,16)!=='IHDR'||image.readUInt32BE(16)!==1024||image.readUInt32BE(20)!==1024)return json(res,400,{error:'需要 1024 像素方形影像'});
+          const roofs=await traceRoofs(image,task.signal);
+          if(!task.signal.aborted)return json(res,200,{roofs});
+        }catch(e){if(!task.signal.aborted)return json(res,503,{error:e.message});}
+        finally{res.off('close',cancel);tracing=false;}
+        return;
+      }
       if(url.pathname==='/api/basemap'&&req.method==='GET'){
         try{const bounds={sw:[Number(url.searchParams.get('west')),Number(url.searchParams.get('south'))],ne:[Number(url.searchParams.get('east')),Number(url.searchParams.get('north'))]};return json(res,200,await basemaps.prepare(bounds));}catch(e){return json(res,502,{error:e.message});}
       }
@@ -45,6 +67,16 @@ export function createApp({configDir = path.join(here,'.local'),fetcher = fetch}
       if (url.pathname==='/api/bootstrap' && req.method==='GET') {
         const cfg=await readConfig();
         return json(res,200,{configured:!!cfg,key:cfg?.key||'',csrf:token});
+      }
+      if(url.pathname==='/api/building-use' && req.method==='POST'){
+        if(req.headers.origin!==origin || req.headers['x-atlas-token']!==token)return json(res,403,{error:'请从本机工作台打开'});
+        let text='';for await(const part of req){text+=part;if(Buffer.byteLength(text)>80000)return json(res,413,{error:'场地数据过大'});}
+        let input;
+        try {input=JSON.parse(text);queryBox(input);}catch(e){return json(res,400,{error:e.message});}
+        const controller=new AbortController();
+        res.once('close',()=>{if(!res.writableEnded)controller.abort();});
+        try {return json(res,200,await loadArea(input,controller.signal));}
+        catch(e){if(!res.destroyed)return json(res,502,{error:'建筑查询未完成：'+e.message});return;}
       }
       if(url.pathname==='/api/location-analysis'&&req.method==='POST'){
         if(req.headers.origin!==origin||req.headers['x-atlas-token']!==token)return json(res,403,{error:'页面已过期，请刷新后再试'});
@@ -100,6 +132,6 @@ export function createApp({configDir = path.join(here,'.local'),fetcher = fetch}
   });
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
-  const port=Number(process.env.ATLAS_PORT||4173);
+  const port=Number(process.env.ATLAS_PORT||4184);
   createApp().listen(port,'127.0.0.1',()=>console.log(`Site Atlas local: http://127.0.0.1:${port}/`));
 }

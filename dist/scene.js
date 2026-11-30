@@ -19,7 +19,7 @@ export function renderBackdrop(state,bounds,metadata,width,height,images={}){
  if(state.mode==='satellite'){
   if(state.basemapStyle?.water===false)return '';
   const project=boundsProjection(bounds,width,height),b=metadata.bounds,tl=project([b.sw[0],b.ne[1]]),br=project([b.ne[0],b.sw[1]]);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image data-layer="satellite-water" href="${escapeXml(images.water||imageUrl(metadata,'moss','water'))}" x="${tl[0]}" y="${tl[1]}" width="${br[0]-tl[0]}" height="${br[1]-tl[1]}" preserveAspectRatio="none" opacity=".95"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image data-layer="satellite-water" href="${escapeXml(images.water||imageUrl(metadata,'moss','water'))}" x="${tl[0]}" y="${tl[1]}" width="${br[0]-tl[0]}" height="${br[1]-tl[1]}" preserveAspectRatio="none" opacity="0.8"/></svg>`;
  }
  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${backgroundLayers(state,bounds,metadata,width,height)}</svg>`;
 }

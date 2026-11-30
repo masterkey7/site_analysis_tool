@@ -11,10 +11,12 @@ const $=id=>document.getElementById(id),STORE='site-atlas-amap-v2';
 let state=initialState(),connecting=false;
 const projectStorage=createProjectStorage({storage:localStorage,key:STORE,locks:globalThis.navigator?.locks,onIssue:storageIssue});
 try {const saved=JSON.parse(projectStorage.raw);if(saved){state=validateProject(saved);}}catch{}
-let standardLayers=null,satelliteLayer=null,satelliteRoads=null;
+let standardLayers=null,satelliteLayer=null;
 let map,AM,mouse,sitePolygon,siteMarker,searchMarker,editor,editorTarget;
+let pickingBuildingSite=new URLSearchParams(location.search).get('task')==='building-use';
 let online=false,tool='select',selected=null,pendingText=null,searchSerial=0,searchTimer,toastTimer,saveTimer,frame;
 let shapeOverlays=new Map(),history=[],future=[],viewDirty=!!state.output,editingBefore=null;
+let draftAnchors=[],draftCursor=null;
 let analysisBusy=false,analysisSerial=0,analysisFrame=0,analysisController=null;
 let basemapMeta=null,basemapReady=false,basemapError='',selectedFeature=null,labelDrag=null,exportSnapshot=null;
 let backdropKey='',rangeRecoveryId='';
@@ -37,7 +39,7 @@ function sync(){
  const confirmed=state.siteConfirmed===true&&state.boundary.length>=3;
  $('confirmSite').disabled=!online||state.boundary.length<3||confirmed||!!editor;
  $('confirmSite').textContent=confirmed?'设计场地已确认':'确认这块设计场地';
- $('siteConfirmStatus').textContent=confirmed?'已确认。现在缩放地图，选择城市展示范围。':state.boundary.length?'边界已圈定，请核对红线后点击确认。':'请先搜索地址，再圈定实际设计地块。';
+ $('siteConfirmStatus').textContent=confirmed?'已确认。现在缩放地图，选择城市展示范围。':state.boundary.length?'边界已圈定，请核对边界后点击确认。':'请先搜索地址，再圈定实际设计地块。';
  $('searchStep').textContent=confirmed?'搜索地点 / 重新定位':'01 / 搜索场地或周边参照地点';
  $('mapWorkspace').classList.toggle('needs-site',!confirmed);
  if(document.activeElement!==$('siteNameInput'))$('siteNameInput').value=state.name==='未命名场地'?'':state.name;
@@ -55,6 +57,7 @@ function sync(){
  const showBoundary=state.siteMarkerStyle==='boundary'||!state.siteConfirmed||editorTarget==='boundary';
  sitePolygon?.setOptions({strokeOpacity:showBoundary?1:0,fillOpacity:0});
  siteMarker?.setMap(showBoundary?null:map);
+ $('baseLabelsRow').hidden=state.mode==='satellite';
  for(const id of ['baseLabels','showNorth','showLegend','showSiteName'])$(id).checked=state[id];
  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===state.mode));
  $('mapWorkspace').classList.toggle('dark-view',['dark','satellite'].includes(state.mode));$('modeNotice').hidden=state.mode!=='satellite';$('mapWorkspace').classList.toggle('satellite-mode',state.mode==='satellite');
@@ -77,7 +80,7 @@ function finishEditor(cancel=false){
  if(editingBefore&&editingBefore!==geoSnapshot())checkpoint(editingBefore);editingBefore=null;
  $('boundaryEdit').classList.remove('active');$('boundaryEdit').textContent='编辑边界';if(target==='boundary'&&!state.siteConfirmed)$('sitePanel').hidden=false;sync();save();
 }
-function stopTool(cancel=false){finishEditor(cancel);selected=null;selectedFeature=null;mouse?.close(true);tool='select';pendingText=null;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool==='select'));$('cancelDrawing').hidden=true;if(map)map.setDefaultCursor('default');$('toolHint').textContent=online?'拖动平移 · 滚轮缩放 · 出图框即导出范围 · 拖动文字微调':'先连接地图，再搜索项目位置。';sync();}
+function stopTool(cancel=false){draftAnchors=[];draftCursor=null;finishEditor(cancel);selected=null;selectedFeature=null;mouse?.close(true);tool='select';pendingText=null;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool==='select'));$('cancelDrawing').hidden=true;if(map)map.setDefaultCursor('default');$('toolHint').textContent=online?'拖动平移 · 滚轮缩放 · 出图框即导出范围 · 拖动文字微调':'先连接地图，再搜索项目位置。';sync();}
 function strokeOptions(st){return{strokeColor:st.color,strokeWeight:st.width,strokeOpacity:1,strokeStyle:st.dash,strokeDasharray:[8,6],fillColor:st.color,fillOpacity:st.opacity,bubble:false};}
 function applyShapeStyle(overlay,s){if(s.type==='text')overlay.setStyle({color:s.style.color,fontSize:'14px',backgroundColor:state.mode==='dark'?'#243543e8':'#fffffff0',border:'1px solid '+s.style.color,padding:'4px 7px'});else overlay.setOptions(strokeOptions(s.style));}
 function makeShape(s){let overlay;
@@ -97,7 +100,7 @@ function selectShape(id){finishEditor();selectedFeature=null;selected=id;const s
 }
 function startTool(next){closePanels();if(!online)return notify('请先连接地图');stopTool();selected=null;tool=next;sync();document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===next));if(next==='select')return;$('cancelDrawing').hidden=false;
  if(next==='text'){map.setDefaultCursor('crosshair');$('toolHint').textContent='点击地图放置文字，Esc 取消。';return;}
- const options=strokeOptions(next.startsWith('boundary')?{color:'#d24f3e',width:2,dash:'dashed',opacity:.2}:style);
+ const options=strokeOptions(next.startsWith('boundary')?{color:'#ff3030',width:4,dash:'solid',opacity:.06}:style);
  if(next==='boundaryRect'){mouse.rectangle(options);$('toolHint').textContent='按住鼠标拖出矩形，松开完成场地圈选。';}
  else if(next==='boundaryPolygon'||next==='polygon'){mouse.polygon(options);$('toolHint').textContent='沿边界逐点点击，双击完成；Esc 取消。';}
  else {mouse.polyline({...options,showDir:next==='arrow'});$('toolHint').textContent='点击起点与折点，双击终点完成；Esc 取消。';}
@@ -106,7 +109,7 @@ function acceptDrawing(event){const kind=tool,obj=event.obj;let points;if(!['bou
  if(kind==='boundaryRect'){const b=obj.getBounds(),sw=coords(b.getSouthWest()),ne=coords(b.getNorthEast());points=[sw,[ne[0],sw[1]],ne,[sw[0],ne[1]]];}
  else points=pathOf(obj);
  const min=kind.startsWith('boundary')||kind==='polygon'?3:2,metresPerPixel=points.length?156543.034*Math.cos(centerOf(points)[1]*Math.PI/180)/2**map.getZoom():1,minArea=kind.startsWith('boundary')?Math.max(1,25*metresPerPixel**2):1;if(points.length<min||(min===3&&area(points)<minArea)){obj.setMap(null);stopTool();return notify('范围太小，请重新圈选。');}
- checkpoint();if(kind.startsWith('boundary')){state.boundary=points;state.siteConfirmed=false;notify('场地边界已圈定，请核对红线并确认设计场地。');}
+ checkpoint();if(kind.startsWith('boundary')){state.boundary=points;state.siteConfirmed=false;notify('场地边界已圈定，请核对边界并确认设计场地。');}
  else state.shapes.push({id:crypto.randomUUID(),type:kind,points:kind==='line'?[points[0],points.at(-1)]:points,style:{...style}});
  obj.setMap(null);stopTool();renderOverlays();if(kind.startsWith('boundary'))$('sitePanel').hidden=false;save();
 }
@@ -114,8 +117,13 @@ function syncStyle(){$('shapeColor').value=style.color;$('lineDash').value=style
 function updateStyle(){finishEditor();const st={color:$('shapeColor').value,dash:$('lineDash').value,width:Number($('lineWidth').value),opacity:Number($('fillOpacity').value)/100};Object.assign(style,st);if(selected){checkpoint();const s=state.shapes.find(x=>x.id===selected);if(s){s.style={...style};const o=shapeOverlays.get(selected);if(s.type==='text')o.getContent().style.color=style.color;else applyShapeStyle(o,s);}save();}sync();}
 function setMode(mode){if(!['light','moss','dark','satellite'].includes(mode))return;stopTool();state.mode=mode;setReferenceMap();sync();drawAnalysis();save();}
 function setReferenceMap(){if(!map)return;
- if(state.mode==='satellite'){satelliteLayer??=new AM.TileLayer.Satellite();satelliteRoads??=new AM.TileLayer.RoadNet();map.setLayers([satelliteLayer,...(state.baseLabels?[satelliteRoads]:[])]);}
- else {if(standardLayers)map.setLayers(standardLayers);map.setMapStyle({light:'amap://styles/light',moss:'amap://styles/fresh',dark:'amap://styles/darkblue'}[state.mode]);}
+ if(state.mode==='satellite'){
+  satelliteLayer??=new AM.TileLayer.Satellite();
+  map.setLayers([satelliteLayer]);
+  return;
+ }
+ if(standardLayers)map.setLayers(standardLayers);
+ map.setMapStyle({light:'amap://styles/light',moss:'amap://styles/fresh',dark:'amap://styles/darkblue'}[state.mode]);
  map.setFeatures(['bg','road','building',...(state.baseLabels?['point']:[])]);
 }
 function searchMessage(text){$('searchResults').hidden=false;$('searchResults').replaceChildren();const p=document.createElement('p');p.textContent=text;$('searchResults').append(p);}
@@ -168,7 +176,7 @@ $('retryMap').onclick=()=>connect();
 $('searchForm').onsubmit=e=>{e.preventDefault();clearTimeout(searchTimer);searchPlaces(true);};$('searchInput').oninput=()=>{++searchSerial;clearTimeout(searchTimer);searchTimer=setTimeout(()=>searchPlaces(false),450);};$('locateSite').onclick=()=>{$('searchInput').focus();};
 function setSiteName(name){state.name=name;if(state.analysis)state.analysis.site.name=name;}
 $('siteNameInput').onchange=()=>{const name=$('siteNameInput').value.trim();if(!name){$('siteNameInput').value=state.name==='未命名场地'?'':state.name;return;}checkpoint();setSiteName(name.slice(0,120));sync();save();};
-$('confirmSite').onclick=()=>{stopTool();if(!online||state.boundary.length<3||area(state.boundary)<=1)return notify('请先圈定有效的设计场地边界');checkpoint();state.siteConfirmed=true;sync();save();notify('设计场地已确认。缩放地图选择城市展示范围，再点击生成分析。');};
+$('confirmSite').onclick=()=>{stopTool();if(!online||state.boundary.length<3||area(state.boundary)<=1)return notify('请先圈定有效的设计场地边界');checkpoint();state.siteConfirmed=true;sync();save();if(pickingBuildingSite){openBuildingStudy();return;}notify('设计场地已确认。缩放地图选择城市展示范围，再点击生成分析。');};
 $('boundaryRect').onclick=()=>startTool('boundaryRect');$('boundaryPolygon').onclick=()=>startTool('boundaryPolygon');
 $('boundaryEdit').onclick=()=>{closePanels();if(editorTarget==='boundary'){stopTool();renderOverlays();return;}stopTool();if(!sitePolygon)return;editingBefore=geoSnapshot();editorTarget='boundary';editor=new AM.PolygonEditor(map,sitePolygon);editor.open();sync();$('boundaryEdit').classList.add('active');$('boundaryEdit').textContent='完成编辑';$('cancelDrawing').hidden=false;$('toolHint').textContent='拖动节点修改场地边界，点击“完成编辑”保存。';};
 $('fitSite').onclick=()=>{stopTool();if(sitePolygon)map.setFitView([sitePolygon],false,[90,70,90,70],18);};
@@ -237,7 +245,48 @@ async function expandBasemap(force=false){if(!map||rangeLoading)return;const b=w
 }
 $('coverageWarning').onclick=()=>{rangeRecoveryId='';backdropKey='';expandBasemap(true);};
 const analysisInputSignature=()=>JSON.stringify({name:state.name,boundary:state.boundary,bounds:map?frameBounds():null,ratio:state.ratio,width:state.width,height:state.height});
-function scheduleAnalysis(){if(analysisFrame)return;analysisFrame=requestAnimationFrame(()=>{analysisFrame=0;drawAnalysis();});}
+// Keep the editing guide above the satellite filter and outside the export frame.
+function drawBoundaryGuide(){
+ const guide=$('boundaryGuide');
+ let points=[],closed=true;
+ if(tool==='boundaryRect' && draftAnchors.length && draftCursor){
+  const [a]=draftAnchors,b=draftCursor;
+  points=[a,[b[0],a[1]],b,[a[0],b[1]]];
+ }else if(tool==='boundaryPolygon'){
+  points=draftCursor?[...draftAnchors,draftCursor]:draftAnchors;
+  closed=points.length>=3;
+ }else if(editorTarget==='boundary' && sitePolygon)points=pathOf(sitePolygon);
+ else if(tool==='select' && !state.siteConfirmed)points=state.boundary;
+ const hidden=points.length<2 || !map;
+
+ guide.hidden=hidden;
+ if(hidden)return;
+ const path=points.map((point,i)=>{
+  const p=map.lngLatToContainer(point);
+  return (i?'L':'M')+p.x.toFixed(1)+','+p.y.toFixed(1);
+ }).join(' ')+(closed?' Z':'');
+ $('boundaryGuidePath').setAttribute('d',path);
+}
+function draftLocation(e){
+ const box=$('map').getBoundingClientRect();
+ return coords(map.containerToLngLat(new AM.Pixel(e.clientX-box.left,e.clientY-box.top)));
+}
+$('map').addEventListener('pointerdown',e=>{
+ if(e.button!==0 || !e.isPrimary || !tool.startsWith('boundary'))return;
+ draftCursor=draftLocation(e);
+ if(tool==='boundaryRect')draftAnchors=[draftCursor];
+ else draftAnchors.push(draftCursor);
+ drawBoundaryGuide();
+},true);
+window.addEventListener('pointermove',e=>{
+ if(!e.isPrimary)return;
+ if(draftAnchors.length){draftCursor=draftLocation(e);drawBoundaryGuide();}
+ else if(editorTarget==='boundary')requestAnimationFrame(drawBoundaryGuide);
+});
+window.addEventListener('pointercancel',()=>{
+ if(draftAnchors.length)stopTool(true);
+});
+function scheduleAnalysis(){if(analysisFrame)return;analysisFrame=requestAnimationFrame(()=>{analysisFrame=0;drawAnalysis();drawBoundaryGuide();});}
 function drawAnalysis(){
  const el=$('analysisOverlay'),backdrop=$('mapBackdrop');if(!map||!frame){el.hidden=true;backdrop.hidden=true;return;}
  const bounds=frameBounds();queueBasemap();const satellite=state.mode==='satellite',editing=tool!=='select'||!!editor||!!selected;
@@ -306,12 +355,30 @@ function openExport(){
 function saveBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function exportAnalysis(format){
  if(!exportSnapshot||exportController)return;const snapshot=exportSnapshot,controller=new AbortController();exportController=controller;$('exportPng').disabled=true;$('exportSvg').disabled=true;$('exportNote').textContent='正在准备高清图片…';
- try{const st=snapshot.state,images=await prepareExportAssets(snapshot,controller.signal);controller.signal.throwIfAborted();if(st.mode==='satellite')images.satellite=await captureSatellite({AM,bounds:snapshot.bounds,width:st.width,height:st.height,baseLabels:st.baseLabels,signal:controller.signal,onProgress:text=>$('exportNote').textContent=text});controller.signal.throwIfAborted();const svg=renderScene(st,snapshot.bounds,snapshot.metadata,{images,pixelWidth:st.width,pixelHeight:st.height}),blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'}),name=st.name.replace(/[<>:"/\\|?*]/g,'_')+'-城市区位';
+ try{const st=snapshot.state,images=await prepareExportAssets(snapshot,controller.signal);controller.signal.throwIfAborted();if(st.mode==='satellite')images.satellite=await captureSatellite({AM,bounds:snapshot.bounds,width:st.width,height:st.height,signal:controller.signal,onProgress:text=>$('exportNote').textContent=text});controller.signal.throwIfAborted();const svg=renderScene(st,snapshot.bounds,snapshot.metadata,{images,pixelWidth:st.width,pixelHeight:st.height}),blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'}),name=st.name.replace(/[<>:"/\\|?*]/g,'_')+'-城市区位';
  if(format==='svg')saveBlob(blob,name+'.svg');else{const png=await pngFromSvg(blob,st.width,st.height,controller.signal);controller.signal.throwIfAborted();saveBlob(png,name+'.png');}
  $('exportDialog').close();notify('已导出当前出图框中的图面。');
  }catch(e){if(e.name!=='AbortError'){notify(e.message);$('exportNote').textContent=e.message;}}finally{exportController=null;$('exportPng').disabled=false;$('exportSvg').disabled=false;}
 }
 
+async function openBuildingStudy(){
+ if(!state.siteConfirmed){
+   pickingBuildingSite=true;
+   $('sitePanel').hidden=false;
+   $('searchInput').focus();
+   notify('搜索附近地标，圈定并确认设计场地，即可分析周边建筑。');
+   return;
+ }
+ clearTimeout(saveTimer);
+ if(projectStorage.changed(state)){
+   await projectStorage.save(state);
+   if(projectStorage.changed(state))return;
+ }
+ const job={name:state.name,boundary:state.boundary,bounds:frameBounds()||state.output,siteConfirmed:true};
+ sessionStorage.setItem('building-frame',JSON.stringify(job));
+ location.assign('/building.html');
+}
+$('buildingUse').onclick=openBuildingStudy;
 $('generateAnalysis').onclick=()=>generateAnalysis();$('generateCurrent').onclick=()=>{closePanels();$('sitePanel').hidden=false;if(!state.siteConfirmed)$('searchInput').focus();};
 $('cancelAnalysis').onclick=()=>analysisController?.abort();
 $('clearAnalysis').onclick=()=>{if(!state.analysis||!confirm('清除当前自动分析及其微调？清除后可撤销。'))return;analysisController?.abort();++analysisSerial;checkpoint();state.analysis=null;sync();save();scheduleAnalysis();};
@@ -351,7 +418,7 @@ overlay.addEventListener('pointercancel',()=>finishLabelDrag(true));
 overlay.addEventListener('lostpointercapture',()=>{if(labelDrag)finishLabelDrag(true);});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){finishLabelDrag(true);closePanels();sync();}});
 async function initialize(){
- if(!state.siteConfirmed){$('sitePanel').hidden=false;$('searchInput').focus();}
+ if(!state.siteConfirmed||pickingBuildingSite){$('sitePanel').hidden=false;$('searchInput').focus();}
  await connect();
 }
 sync();syncStyle();loadBasemapPreview();initialize();

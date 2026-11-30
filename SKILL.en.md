@@ -3,11 +3,11 @@ name: site-analysis-tool
 description: Run, maintain, and reuse this local architectural site-analysis app through user-confirmed boundaries, map queries, manual refinements, and high-resolution single-diagram exports.
 ---
 
-# Site Analysis Tool v0.1.1
+# Site Analysis Tool v0.2.0
 
 [简体中文](SKILL.md) | English
 
-This is the English companion to the canonical SKILL.md entry point. The skill and runnable application share this repository. Read [README.en.md](README.en.md) first. From the repository root, use Node.js 22 or 24 and npm to run `npm ci`, `npm test`, and `npm run check`, then `npm start`. Open http://127.0.0.1:4173/ . Do not copy another computer's node_modules or rely on a private Codex runtime.
+This is the English companion to the canonical SKILL.md entry point. The skill and runnable application share this repository. Read [README.en.md](README.en.md) first. From the repository root, use Node.js 22 or 24 and npm to run `npm ci`, `npm test`, and `npm run check`, then `npm start`. Open http://127.0.0.1:4184/ . Do not copy another computer's node_modules or rely on a private Codex runtime.
 
 ## Execution constraints
 

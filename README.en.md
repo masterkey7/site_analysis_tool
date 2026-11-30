@@ -1,4 +1,4 @@
-# Site Analysis Tool · v0.1.1
+# Site Analysis Tool · v0.2.0
 
 [简体中文](README.md) | English
 
@@ -36,6 +36,8 @@ The same data and extent, with a different map style. Satellite mode loads image
 | Export one high-resolution diagram | Export the current output frame as PNG or SVG. Default PNG size is 4800 × 3600; editing controls are excluded and map attribution stays visible. |
 | Save and restore projects | Autosave in the current browser, or download and import JSON backups to continue editing. |
 
+Classify, trace and edit individual building footprints, then export a layered SVG or high-resolution PNG. [Building-use workflow and optional roof model setup](BUILDING-USE.md)
+
 ## Get started
 
 You need **Node.js 22 or 24 with npm, a modern browser, internet access, and your own AMap (Gaode) Web JS API key with its matching security code**. The app runs on your computer. Its interface is currently in Chinese; this English edition covers documentation.
@@ -64,7 +66,7 @@ npm run check
 npm start
 ```
 
-Open http://127.0.0.1:4173/ and keep the server terminal running.
+Open http://127.0.0.1:4184/ and keep the server terminal running.
 
 ### 3. Configure the map
 

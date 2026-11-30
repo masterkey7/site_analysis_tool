@@ -13,7 +13,7 @@ export async function pngFromSvg(blob,width,height,signal){
   url=URL.createObjectURL(blob);img=new Image();
   await abortableStep(new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('图片转换失败，请尝试 SVG 导出'));img.src=url;}),signal);
   signal.throwIfAborted();canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-  const ctx=canvas.getContext('2d');if(!ctx)throw new Error('无法创建导出画布');ctx.drawImage(img,0,0);
+  const ctx=canvas.getContext('2d');if(!ctx)throw new Error('无法创建导出画布');ctx.drawImage(img,0,0,width,height);
   const png=await abortableStep(new Promise(resolve=>canvas.toBlob(resolve,'image/png')),signal);
   signal.throwIfAborted();if(!png)throw new Error('图片导出失败，请降低输出尺寸');return png;
  }finally{if(img){img.onload=img.onerror=null;img.src='';}if(url)URL.revokeObjectURL(url);if(canvas)canvas.width=canvas.height=1;}
